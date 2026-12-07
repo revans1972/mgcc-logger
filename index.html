@@ -97,12 +97,12 @@
   <details>
     <summary>What to capture while you're out there</summary>
     <ul>
-      <li><b>Drive every cart path</b>, both directions if it's a loop; tag each junction.</li>
-      <li>Tag <b>tee</b> and <b>green</b> on every hole as you pass — stands in for missing survey data.</li>
+      <li><b>One lap is plenty.</b> Drive the paths on your way round from the 1st tee — no need to double back. I overlay your track on the map to get the path layout.</li>
+      <li>Tag the <b>Tee</b> on every hole as you set off (it bumps the hole number up by one for you) and <b>Green</b> as you walk on.</li>
+      <li>When you cut across from a path to a green or back, just keep recording — that off-path line is useful, not noise.</li>
       <li>Anywhere you can see the <b>sea</b>, tap <b>Sea view</b> — that's the camera angle I want for the flyover.</li>
       <li>Photos of the <b>hole sign</b> (par, length) — one per hole, they settle the card data.</li>
-      <li>Anything broken or missing on the map: tap <b>Problem</b>, then note what's wrong in the log.</li>
-      <li>Bunkers that don't look right, new paths, closed paths — same button.</li>
+      <li>Anything the map has wrong or missing: tap <b>Problem</b>.</li>
     </ul>
   </details>
 </div>
@@ -215,9 +215,11 @@ function stop(){
 function tag(t){
   const last=S.points[S.points.length-1];
   if(!last){ alert('Start recording first'); return; }
-  S.waypoints.push({t:Date.now(), tag, hole:S.hole, lat:last.lat, lon:last.lon, acc:last.acc, alt:last.alt});
+  const atHole=S.hole;
+  S.waypoints.push({t:Date.now(), tag, hole:atHole, lat:last.lat, lon:last.lon, acc:last.acc, alt:last.alt});
   if(navigator.vibrate) navigator.vibrate(35);
-  log('tagged '+t+' on hole '+S.hole);
+  if(t==='tee' && atHole<18){ S.hole=atHole+1; $('holeN').textContent=S.hole; log('tagged tee on '+atHole+' — now on hole '+S.hole); }
+  else log('tagged '+t+' on hole '+atHole);
   save(); updateStats();
 }
 function payload(){
