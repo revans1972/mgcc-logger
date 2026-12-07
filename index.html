@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1a12">
+<title>MGCC Course Logger</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  :root{--bg:#0b1a12;--card:#13291d;--line:#245038;--txt:#eaf5ee;--dim:#9ab7a7;--acc:#3ddc84;--warn:#ffb02e;--bad:#ff5d5d}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:12px 12px 40px}
+  h1{font-size:17px;margin:0 0 2px}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+  .stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+  .row{display:flex;gap:8px}
+  button{flex:1;background:var(--acc);color:#06210f;border:0;border-radius:12px;padding:16px 10px;font-size:16px;font-weight:700;font-family:inherit}
+  button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button.stop{background:var(--bad);color:#fff}
+  button:disabled{opacity:.4}
+  .hole{display:flex;align-items:center;justify-content:center;gap:14px;margin:10px 0}
+  .hole button{width:56px;flex:0 0 56px;padding:12px 0;font-size:20px}
+  .hole b{font-size:26px;min-width:80px;text-align:center}
+  .tags{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .tags button{background:#1c3a2a;color:var(--txt);border:1px solid var(--line);font-size:14px;padding:14px 6px;font-weight:600}
+  #trace{width:100%;height:170px;background:#0d2117;border:1px solid var(--line);border-radius:12px;display:block}
+  .log{font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--dim);max-height:150px;overflow:auto}
+  .log div{border-bottom:1px solid #1c3a2a;padding:3px 0}
+  .pill{display:inline-block;font-size:11px;padding:3px 8px;border-radius:99px;background:#1c3a2a;color:var(--dim)}
+  .pill.live{background:#12341f;color:var(--acc)}
+  ul{margin:6px 0 0 18px;padding:0;color:var(--dim);font-size:13px}
+  li{margin:4px 0}
+  a{color:var(--acc)}
+  details summary{cursor:pointer;color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<h1>Marbella Country Club — course logger</h1>
+<div class="sub">GPS track + waypoints. Keep this page open, screen on, phone plugged in.</div>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat"><b id="sTime">0:00</b><span>elapsed</span></div>
+    <div class="stat"><b id="sDist">0</b><span>metres</span></div>
+    <div class="stat"><b id="sPts">0</b><span>points</span></div>
+  </div>
+  <div class="stats" style="margin-top:10px">
+    <div class="stat"><b id="sAcc">–</b><span>accuracy</span></div>
+    <div class="stat"><b id="sAlt">–</b><span>gps alt</span></div>
+    <div class="stat"><b id="sSpd">–</b><span>km/h</span></div>
+  </div>
+</div>
+
+<div class="card row">
+  <button id="btnStart">Start</button>
+  <button id="btnPause" class="ghost" disabled>Pause</button>
+  <button id="btnStop" class="stop" disabled>Save</button>
+</div>
+
+<div class="card">
+  <div class="hole">
+    <button id="hMinus" class="ghost">−</button>
+    <b>Hole <span id="holeN">1</span></b>
+    <button id="hPlus" class="ghost">+</button>
+  </div>
+  <div class="tags">
+    <button data-tag="tee">Tee</button>
+    <button data-tag="green">Green</button>
+    <button data-tag="path-start">Path start</button>
+    <button data-tag="path-junction">Path junction</button>
+    <button data-tag="sea-view">Sea view</button>
+    <button data-tag="bunker">Bunker</button>
+    <button data-tag="clubhouse">Clubhouse</button>
+    <button data-tag="problem">Problem / gap</button>
+  </div>
+  <div style="margin-top:10px"><span class="pill" id="statusPill">idle</span> <span class="pill" id="wpPill">0 waypoints</span></div>
+</div>
+
+<div class="card"><canvas id="trace"></canvas></div>
+
+<div class="card">
+  <div class="row" style="margin-bottom:10px">
+    <button id="btnJson" class="ghost">Export JSON</button>
+    <button id="btnGpx" class="ghost">GPX</button>
+    <button id="btnCsv" class="ghost">CSV</button>
+  </div>
+  <div class="row">
+    <button id="btnShare" class="ghost">Share file</button>
+    <button id="btnCopy" class="ghost">Copy JSON</button>
+  </div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>What to capture while you're out there</summary>
+    <ul>
+      <li><b>Drive every cart path</b>, both directions if it's a loop; tag each junction.</li>
+      <li>Tag <b>tee</b> and <b>green</b> on every hole as you pass — stands in for missing survey data.</li>
+      <li>Anywhere you can see the <b>sea</b>, tap <b>Sea view</b> — that's the camera angle I want for the flyover.</li>
+      <li>Photos of the <b>hole sign</b> (par, length) — one per hole, they settle the card data.</li>
+      <li>Anything broken or missing on the map: tap <b>Problem</b>, then note what's wrong in the log.</li>
+      <li>Bunkers that don't look right, new paths, closed paths — same button.</li>
+    </ul>
+  </details>
+</div>
+
+<div class="card"><div class="log" id="log"></div></div>
+
+<script>
+const S = {recording:false, paused:false, hole:1, points:[], waypoints:[], startedAt:0, watchId:null, wakeLock:null};
+const KEY = 'mgcc-logger-v1';
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+
+function log(msg){
+  const d=document.createElement('div');
+  d.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  logEl.prepend(d);
+  while(logEl.children.length>80) logEl.lastChild.remove();
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify({hole:S.hole, startedAt:S.startedAt, points:S.points, waypoints:S.waypoints})); }catch(e){} }
+function load(){
+  try{ const d=JSON.parse(localStorage.getItem(KEY)||'null'); if(!d) return;
+    S.hole=d.hole||1; S.startedAt=d.startedAt||0; S.points=d.points||[]; S.waypoints=d.waypoints||[];
+    if(S.points.length){ log('restored '+S.points.length+' points from this phone'); }
+  }catch(e){}
+}
+function haversine(a,b){
+  const R=6371000, t=Math.PI/180;
+  const dLat=(b.lat-a.lat)*t, dLon=(b.lon-a.lon)*t;
+  const x=Math.sin(dLat/2)**2 + Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+function distTotal(){
+  let d=0; for(let i=1;i<S.points.length;i++) d+=haversine(S.points[i-1],S.points[i]);
+  return d;
+}
+function fmtTime(ms){
+  const s=Math.floor(ms/1000), m=Math.floor(s/60), h=Math.floor(m/60);
+  return h ? h+':'+String(m%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')
+           : m+':'+String(s%60).padStart(2,'0');
+}
+function updateStats(){
+  $('sTime').textContent = S.startedAt ? fmtTime(Date.now()-S.startedAt) : '0:00';
+  const d = distTotal();
+  $('sDist').textContent = d<1000 ? Math.round(d) : (d/1000).toFixed(2)+'k';
+  $('sPts').textContent = S.points.length;
+  $('wpPill').textContent = S.waypoints.length + ' waypoints';
+  $('statusPill').textContent = S.paused ? 'paused' : (S.recording ? 'recording' : 'idle');
+  $('statusPill').className = 'pill' + (S.recording && !S.paused ? ' live' : '');
+  drawTrace();
+}
+function drawTrace(){
+  const c=$('trace'), ctx=c.getContext('2d');
+  const w=c.clientWidth, h=c.clientHeight, dpr=devicePixelRatio||1;
+  if(c.width!==w*dpr){ c.width=w*dpr; c.height=h*dpr; }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  if(S.points.length<2){ ctx.fillStyle='#9ab7a7'; ctx.font='13px sans-serif'; ctx.fillText('trace appears here once you start', 14, h/2); return; }
+  const lat=S.points.map(p=>p.lat), lon=S.points.map(p=>p.lon);
+  const minLat=Math.min(...lat), maxLat=Math.max(...lat), minLon=Math.min(...lon), maxLon=Math.max(...lon);
+  const pad=14, sx=(maxLon-minLon)||1e-6, sy=(maxLat-minLat)||1e-6;
+  const k=Math.min((w-2*pad)/sx, (h-2*pad)/sy);
+  const ox=(w-sx*k)/2, oy=(h-sy*k)/2;
+  const X=p=>ox+(p.lon-minLon)*k, Y=p=>h-(oy+(p.lat-minLat)*k);
+  ctx.strokeStyle='#3ddc84'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.beginPath();
+  S.points.forEach((p,i)=> i?ctx.lineTo(X(p),Y(p)):ctx.moveTo(X(p),Y(p)));
+  ctx.stroke();
+  S.waypoints.forEach(wp=>{
+    ctx.fillStyle = wp.tag==='sea-view' ? '#4da3ff' : wp.tag==='problem' ? '#ff5d5d' : '#ffb02e';
+    ctx.beginPath(); ctx.arc(X(wp),Y(wp),4,0,7); ctx.fill();
+  });
+  ctx.fillStyle='#eaf5ee'; ctx.beginPath(); ctx.arc(X(S.points[S.points.length-1]),Y(S.points[S.points.length-1]),4,0,7); ctx.fill();
+}
+function onPos(pos){
+  if(!S.recording || S.paused) return;
+  const c=pos.coords;
+  const p={t:Date.now(), lat:+c.latitude.toFixed(6), lon:+c.longitude.toFixed(6),
+           acc:Math.round(c.accuracy||0), alt:c.altitude!=null?Math.round(c.altitude):null,
+           spd:c.speed!=null?+(c.speed*3.6).toFixed(1):null};
+  const last=S.points[S.points.length-1];
+  if(last && haversine(last,p) < 2 && p.t-last.t < 8000) return;   // ignore jitter
+  S.points.push(p);
+  $('sAcc').textContent = p.acc+'m';
+  $('sAlt').textContent = p.alt!=null ? p.alt+'m' : '–';
+  $('sSpd').textContent = p.spd!=null ? p.spd : '–';
+  if(S.points.length%5===0) save();
+  updateStats();
+}
+function onErr(e){ log('GPS error: '+e.message); $('statusPill').textContent='gps error'; }
+async function keepAwake(){
+  try{ if('wakeLock' in navigator) S.wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+}
+function start(){
+  if(!navigator.geolocation){ alert('This browser has no GPS support'); return; }
+  S.recording=true; S.paused=false; if(!S.startedAt) S.startedAt=Date.now();
+  S.watchId = navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+  $('btnStart').disabled=true; $('btnPause').disabled=false; $('btnStop').disabled=false;
+  keepAwake(); log('recording started'); save(); updateStats();
+}
+function pause(){
+  S.paused=!S.paused; $('btnPause').textContent = S.paused ? 'Resume' : 'Pause';
+  log(S.paused ? 'paused' : 'resumed'); updateStats();
+}
+function stop(){
+  if(S.watchId!=null) navigator.geolocation.clearWatch(S.watchId);
+  S.recording=false; S.paused=false; save(); updateStats();
+  $('btnStart').disabled=false; $('btnPause').disabled=true; $('btnStop').disabled=true;
+  $('btnPause').textContent='Pause';
+  log('stopped — '+S.points.length+' points, '+S.waypoints.length+' waypoints saved on this phone');
+}
+function tag(t){
+  const last=S.points[S.points.length-1];
+  if(!last){ alert('Start recording first'); return; }
+  S.waypoints.push({t:Date.now(), tag, hole:S.hole, lat:last.lat, lon:last.lon, acc:last.acc, alt:last.alt});
+  if(navigator.vibrate) navigator.vibrate(35);
+  log('tagged '+t+' on hole '+S.hole);
+  save(); updateStats();
+}
+function payload(){
+  return {course:'marbella-golf-country-club', device:navigator.userAgent,
+          startedAt:S.startedAt, endedAt:Date.now(), points:S.points, waypoints:S.waypoints};
+}
+function download(name, text, type){
+  const b=new Blob([text],{type:type||'application/json'}); const u=URL.createObjectURL(b);
+  const a=document.createElement('a'); a.href=u; a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(u), 3000);
+  log('saved '+name);
+}
+function toGpx(){
+  const pts=S.points.map(p=>`<trkpt lat="${p.lat}" lon="${p.lon}">${p.alt!=null?`<ele>${p.alt}</ele>`:''}<time>${new Date(p.t).toISOString()}</time></trkpt>`).join('');
+  const wps=S.waypoints.map(w=>`<wpt lat="${w.lat}" lon="${w.lon}"><name>h${w.hole} ${w.tag}</name></wpt>`).join('');
+  return `<?xml version="1.0"?><gpx version="1.1" creator="mgcc-logger"><wpt>${wps}</wpt><trk><name>MGCC</name><trkseg>${pts}</trkseg></trk></gpx>`.replace('<wpt>','');
+}
+function toCsv(){
+  const head='type,time,lat,lon,accuracy,altitude_m,tag,hole\n';
+  const a=S.points.map(p=>`track,${new Date(p.t).toISOString()},${p.lat},${p.lon},${p.acc},${p.alt??''},,`).join('\n');
+  const b=S.waypoints.map(w=>`waypoint,${new Date(w.t).toISOString()},${w.lat},${w.lon},${w.acc??''},${w.alt??''},${w.tag},${w.hole}`).join('\n');
+  return head+a+'\n'+b;
+}
+$('btnStart').onclick=start; $('btnPause').onclick=pause; $('btnStop').onclick=stop;
+$('hMinus').onclick=()=>{ S.hole=Math.max(1,S.hole-1); $('holeN').textContent=S.hole; save(); };
+$('hPlus').onclick=()=>{ S.hole=Math.min(18,S.hole+1); $('holeN').textContent=S.hole; save(); };
+document.querySelectorAll('[data-tag]').forEach(b=> b.onclick=()=>tag(b.dataset.tag));
+$('btnJson').onclick=()=>download('mgcc-track.json', JSON.stringify(payload(),null,1));
+$('btnGpx').onclick=()=>download('mgcc-track.gpx', toGpx(), 'application/gpx+xml');
+$('btnCsv').onclick=()=>download('mgcc-track.csv', toCsv(), 'text/csv');
+$('btnCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(JSON.stringify(payload())); log('copied to clipboard'); }catch(e){ log('clipboard blocked'); } };
+$('btnShare').onclick=async()=>{
+  const f=new File([JSON.stringify(payload(),null,1)], 'mgcc-track.json', {type:'application/json'});
+  if(navigator.canShare && navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f], title:'MGCC track'}); }catch(e){} }
+  else download('mgcc-track.json', JSON.stringify(payload(),null,1));
+};
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden && S.recording) log('page went to background — keep it open'); });
+
+load(); updateStats();
+if(S.points.length) { $('btnStart').disabled=false; $('btnStop').disabled=false; $('btnPause').disabled=false; S.recording=true; S.watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000}); $('btnStart').disabled=true; keepAwake(); }
+</script>
+</body>
+</html>
