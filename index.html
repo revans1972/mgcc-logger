@@ -39,7 +39,7 @@
 </head>
 <body>
 <h1>Marbella Country Club — course logger</h1>
-<div class="sub">GPS track + waypoints. Keep this page open, screen on, phone plugged in.</div>
+<div class="sub">Press <b>Start</b>, drive, press <b>Save</b> at the end. That's all I need — the path line is the prize. Keep the page open and the phone on charge.</div>
 
 <div class="card">
   <div class="stats">
@@ -61,7 +61,9 @@
 </div>
 
 <div class="card">
-  <div class="hole">
+  <details>
+    <summary><b>Optional</b> — tag a tee or green as you go</summary>
+  <div class="hole" style="margin-top:10px">
     <button id="hMinus" class="ghost">−</button>
     <b>Hole <span id="holeN">1</span></b>
     <button id="hPlus" class="ghost">+</button>
@@ -76,7 +78,9 @@
     <button data-tag="clubhouse">Clubhouse</button>
     <button data-tag="problem">Problem / gap</button>
   </div>
+  </div>
   <div style="margin-top:10px"><span class="pill" id="statusPill">idle</span> <span class="pill" id="wpPill">0 waypoints</span></div>
+  </details>
 </div>
 
 <div class="card"><canvas id="trace"></canvas></div>
